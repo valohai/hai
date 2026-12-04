@@ -6,6 +6,8 @@
 
 ```bash
 pip install hai
+# or, to pull in boto3 for `hai.boto3_multipart_upload`:
+pip install hai[s3]
 
 python
 >>> import hai; print(hai.__version__)
@@ -13,24 +15,24 @@ python
 
 # Development
 
-Installing editable library version in the current virtual environment for development.
+The project is managed with [uv](https://docs.astral.sh/uv/).
 
 ```bash
-# development dependencies require Python 3.8+
-pip install -e . -r requirements-test.txt pre-commit && pre-commit install
+# set up the virtualenv with the dev dependency group
+uv sync
 
-# if you want to manually run lints...
-pre-commit run --all-files
+# install git hooks
+uvx pre-commit install
 
-# if you want to run tests...
-pytest
+# run all lints manually
+uvx pre-commit run --all-files
 
-# if you want to try it out...
-python
->>> import hai; print(hai.__version__)
+# run tests
+uv run pytest
 ```
 
 # Releases
 
-The library is released to both GitHub Releases (https://github.com/valohai/hai)
-and PyPI (https://pypi.org/project/hai/) simultaneously.
+Pushing a `v*` tag builds the package and publishes it to PyPI (https://pypi.org/project/hai/),
+and creates a draft GitHub release (https://github.com/valohai/hai/releases) with the built
+distributions attached; review and publish the draft by hand.

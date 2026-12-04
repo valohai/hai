@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -8,13 +8,37 @@ dynamic = ["version"]
 description = "Toolbelt library"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.7"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
 authors = [
     { name = "Valohai", email = "dev@valohai.com" },
 ]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+s3 = ["boto3"]
 
 [project.urls]
 Homepage = "https://github.com/valohai/hai"
+Repository = "https://github.com/valohai/hai"
+Issues = "https://github.com/valohai/hai/issues"
+
+[dependency-groups]
+dev = [
+    "boto3>=1.40",
+    "coverage>=7.10",
+    "moto[s3]>=5.1",
+    "pytest>=9",
+    "pytest-cov>=7",
+    "ruff>=0.17",
+]
 
 [tool.hatch.version]
 path = "hai/__init__.py"
@@ -22,7 +46,11 @@ path = "hai/__init__.py"
 [tool.hatch.build.targets.sdist]
 include = [
     "/hai",
+    "/hai_tests",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = ["hai"]
 
 [tool.mypy]
 strict = true
@@ -41,7 +69,7 @@ module = "moto.*"
 ignore_missing_imports = true
 
 [tool.ruff]
-target-version = "py37"
+target-version = "py310"
 line-length = 120
 
 [tool.ruff.lint]
@@ -53,13 +81,29 @@ select = [
     "E", # pycodestyle
     "F", # pyflakes
     "I", # isort
+    "PGH", # pygrep-hooks (no blanket type: ignore)
+    "RUF", # ruff-specific
     "T", # debugger and print
     "UP", # upgrade
     "W", # pycodestyle
 ]
 ignore = [
+    "COM812", # conflicts with formatter
     "E741", # Ambiguous variable name
+    "RUF012", # mutable class attributes (event_types etc. are fine)
 ]
 
-[tool.pytest.ini_options]
-norecursedirs = [".git", ".tox"]
+[tool.pytest]
+testpaths = ["hai_tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["hai"]
+
+[tool.coverage.report]
+show_missing = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+]

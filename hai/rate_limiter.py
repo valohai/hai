@@ -1,6 +1,5 @@
 import time
 from enum import Enum
-from typing import Dict, Optional, Union
 
 
 class StateChange(Enum):
@@ -20,9 +19,9 @@ STATE_CHANGE_MAP = {
 
 
 class Rate:
-    __slots__ = ("rate", "period", "rate_per_period")
+    __slots__ = ("period", "rate", "rate_per_period")
 
-    def __init__(self, rate: int, period: Union[float, int] = 1) -> None:
+    def __init__(self, rate: int, period: float | int = 1) -> None:
         self.rate = float(rate)
         self.period = float(period)
         if self.rate < 0:
@@ -48,7 +47,7 @@ class TickResult:
     change state (as a `StateChange` value), it's available as `.state_change`.
     """
 
-    __slots__ = ("state", "did_change")
+    __slots__ = ("did_change", "state")
 
     def __init__(self, state: bool, did_change: bool) -> None:
         self.state = bool(state)
@@ -80,7 +79,7 @@ class RateLimiter:
     #: This can be overwritten, or overridden in subclasses.
     clock = time.perf_counter if hasattr(time, "perf_counter") else time.time
 
-    __slots__ = ("rate", "allow_underflow", "last_check", "allowance", "current_state")
+    __slots__ = ("allow_underflow", "allowance", "current_state", "last_check", "rate")
 
     def __init__(self, rate: Rate, allow_underflow: bool = False) -> None:
         """
@@ -91,9 +90,9 @@ class RateLimiter:
         """
         self.rate = rate
         self.allow_underflow = bool(allow_underflow)
-        self.last_check: Optional[float] = None
-        self.allowance: Optional[float] = None
-        self.current_state: Optional[bool] = None
+        self.last_check: float | None = None
+        self.allowance: float | None = None
+        self.current_state: bool | None = None
 
     @classmethod
     def from_per_second(
@@ -164,9 +163,9 @@ class MultiRateLimiter:
     def __init__(
         self,
         default_limit: Rate,
-        per_name_limits: Optional[Dict[str, Rate]] = None,
+        per_name_limits: dict[str, Rate] | None = None,
     ) -> None:
-        self.limiters: Dict[str, RateLimiter] = {}
+        self.limiters: dict[str, RateLimiter] = {}
         self.default_limit = default_limit
         self.per_name_limits = dict(per_name_limits or {})
         assert isinstance(default_limit, Rate)

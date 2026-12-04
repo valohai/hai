@@ -2,7 +2,7 @@ from io import BytesIO
 
 import boto3
 import pytest
-from moto import mock_s3
+from moto import mock_aws
 
 from hai.boto3_multipart_upload import S3_MINIMUM_MULTIPART_FILE_SIZE, MultipartUploader
 
@@ -17,7 +17,7 @@ class ChunkCallbackMultipartUploader(MultipartUploader):
         return chunk
 
 
-@mock_s3
+@mock_aws
 @pytest.mark.parametrize("file_type", ("real", "imaginary"))
 @pytest.mark.parametrize(
     "mpu_class",
@@ -65,7 +65,7 @@ def test_multipart_upload(tmpdir, file_type, mpu_class):
         assert sum(mpu.chunk_sizes) == expected_size
 
 
-@mock_s3
+@mock_aws
 def test_invalid_chunk_size():
     s3 = boto3.client("s3", region_name="us-east-1")
     mpu = MultipartUploader(s3)
@@ -73,7 +73,7 @@ def test_invalid_chunk_size():
         mpu.upload_file("foo", "foo", BytesIO(), chunk_size=300)
 
 
-@mock_s3
+@mock_aws
 def test_invalid_file_size(tmpdir):
     s3 = boto3.client("s3", region_name="us-east-1")
     pth = tmpdir.join("temp.dat")
@@ -83,7 +83,7 @@ def test_invalid_file_size(tmpdir):
         mpu.upload_file("foo", "foo", pth.open())
 
 
-@mock_s3
+@mock_aws
 def test_error_handling():
     s3 = boto3.client("s3", region_name="us-east-1")
     s3.create_bucket(Bucket="foo")
