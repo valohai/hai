@@ -65,7 +65,7 @@ class BaseParallelRun:
         :param kwargs: Keyword arguments, if any.
         """
         if not name:
-            name = getattr(task, "__name__" or None) or str(task)  # type: ignore[arg-type]
+            name = getattr(task, "__name__", None) or str(task)
         p_task = self.pool.apply_async(
             task,
             args=args,

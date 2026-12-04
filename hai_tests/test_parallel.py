@@ -1,3 +1,4 @@
+import functools
 import time
 from unittest.mock import MagicMock
 
@@ -156,3 +157,11 @@ def test_parallel_chord_task_fail():
         assert parallel.return_values["chord_ok"] == {"task_0": True, "task_1": True}
         assert parallel.return_values["chord_fail"]["task_0"]
         assert isinstance(parallel.return_values["chord_fail"]["task_1"], RuntimeError)
+
+
+def test_parallel_unnamed_callable():
+    task = functools.partial(return_true)
+    with ParallelRun() as parallel:
+        parallel.add_task(task)
+        parallel.wait()
+        assert parallel.return_values == {str(task): True}
