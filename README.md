@@ -33,5 +33,6 @@ uv run pytest
 
 # Releases
 
-The library is released to both GitHub Releases (https://github.com/valohai/hai)
-and PyPI (https://pypi.org/project/hai/) simultaneously.
+Pushing a `v*` tag builds the package and publishes it to PyPI (https://pypi.org/project/hai/),
+and creates a draft GitHub release (https://github.com/valohai/hai/releases) with the built
+distributions attached; review and publish the draft by hand.
