@@ -7,7 +7,8 @@ Handler = Callable[..., Any]
 
 
 def _get_event_emitter_dict(obj: Any) -> dict[str, Any]:
-    return obj.__dict__.setdefault(DICT_NAME, {})  # type: ignore[no-any-return]
+    emitter_dict: dict[str, Any] = obj.__dict__.setdefault(DICT_NAME, {})
+    return emitter_dict
 
 
 class EventEmitter:

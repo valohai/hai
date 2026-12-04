@@ -53,7 +53,7 @@ def test_event_emitter_unknown_event_types():
     t = Thing()
 
     with pytest.raises(ValueError):
-        t.on("hullo", None)
+        t.on("hullo", lambda **kwargs: None)
 
     with pytest.raises(ValueError):
         t.emit("hello")
