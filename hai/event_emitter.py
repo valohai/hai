@@ -1,16 +1,17 @@
-from typing import Any, Callable, Dict, Optional, Set
+from collections.abc import Callable
+from typing import Any
 
 DICT_NAME = "_event_emitter_dict"
 
 Handler = Callable[..., Any]
 
 
-def _get_event_emitter_dict(obj: Any) -> Dict[str, Any]:
+def _get_event_emitter_dict(obj: Any) -> dict[str, Any]:
     return obj.__dict__.setdefault(DICT_NAME, {})  # type: ignore[no-any-return]
 
 
 class EventEmitter:
-    event_types: Set[str] = set()
+    event_types: set[str] = set()
 
     def on(self, event: str, handler: Handler) -> None:
         if event != "*" and event not in self.event_types:
@@ -24,7 +25,7 @@ class EventEmitter:
     def emit(
         self,
         event: str,
-        args: Optional[Dict[str, Any]] = None,
+        args: dict[str, Any] | None = None,
         quiet: bool = True,
     ) -> None:
         if event not in self.event_types:
@@ -37,6 +38,6 @@ class EventEmitter:
         for handler in handlers:
             try:
                 handler(**args)
-            except:  # noqa
+            except:  # noqa: E722
                 if not quiet:
                     raise

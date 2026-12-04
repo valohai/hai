@@ -130,7 +130,7 @@ def test_parallel_chord_task():
             parallel.add_task(
                 run_chord,
                 kwargs={"parallel": parallel},
-                name="chord_%d" % i,
+                name=f"chord_{i}",
             )
         parallel.wait()
         assert parallel.return_values == {

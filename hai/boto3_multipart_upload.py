@@ -1,6 +1,7 @@
 import logging
 import os
-from typing import IO, Any, Dict, Generator, Iterable, Optional
+from collections.abc import Generator, Iterable
+from typing import IO, Any
 
 from botocore.client import BaseClient
 
@@ -22,7 +23,7 @@ class MultipartUploader(EventEmitter):
     maximum_chunk_size = 150 * 1024 * 1024
     default_chunk_size = 50 * 1024 * 1024
 
-    def __init__(self, s3: BaseClient, log: Optional[logging.Logger] = None) -> None:
+    def __init__(self, s3: BaseClient, log: logging.Logger | None = None) -> None:
         """
         :param s3: The boto3 S3 client to upload with
         :param log: A logger, if desired.
@@ -35,8 +36,8 @@ class MultipartUploader(EventEmitter):
         bucket: str,
         key: str,
         parts: Iterable[bytes],
-        create_params: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        create_params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """
         Upload the given parts of binary data as a multipart upload.
 
@@ -96,7 +97,7 @@ class MultipartUploader(EventEmitter):
                             },
                         )
                         break
-        except:  # noqa
+        except:
             self.log.debug("Aborting multipart upload")
             self.s3.abort_multipart_upload(
                 Bucket=bucket,
@@ -127,9 +128,9 @@ class MultipartUploader(EventEmitter):
         bucket: str,
         key: str,
         fp: IO[bytes],
-        chunk_size: Optional[int] = None,
-        create_params: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+        chunk_size: int | None = None,
+        create_params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         """
         Upload the given file in chunks.
 
@@ -181,7 +182,7 @@ class MultipartUploader(EventEmitter):
             create_params=create_params,
         )
 
-    def determine_chunk_size_from_file_size(self, file_size: Optional[int]) -> int:
+    def determine_chunk_size_from_file_size(self, file_size: int | None) -> int:
         if file_size:
             return int(file_size / 20)
         return self.default_chunk_size

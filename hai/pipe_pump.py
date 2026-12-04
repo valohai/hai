@@ -1,7 +1,8 @@
 import re
 import selectors
 import threading
-from typing import IO, Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
+from typing import IO
 
 
 class BasePipePump:
@@ -13,10 +14,10 @@ class BasePipePump:
 
     def __init__(self) -> None:
         self.selector = selectors.DefaultSelector()
-        self.buffers: Dict[str, bytes] = {}
+        self.buffers: dict[str, bytes] = {}
         self.selector_lock = threading.Lock()
 
-    def register(self, key: str, fileobj: Optional[IO[bytes]]) -> None:
+    def register(self, key: str, fileobj: IO[bytes] | None) -> None:
         """
         Register a file object to be polled by `pump`.
 
@@ -110,7 +111,7 @@ class BasePipePump:
         return threading.Thread(target=pumper, name=f"Thread for {self!r}")
 
 
-LineHandler = Callable[[str, List[bytes]], None]
+LineHandler = Callable[[str, list[bytes]], None]
 
 
 class LinePipePump(BasePipePump):
@@ -126,8 +127,8 @@ class LinePipePump(BasePipePump):
         super().__init__()
         assert isinstance(separator, bytes)
         self.separator = separator
-        self.lines: Dict[str, List[bytes]] = {}
-        self._line_handlers: List[LineHandler] = []
+        self.lines: dict[str, list[bytes]] = {}
+        self._line_handlers: list[LineHandler] = []
 
     def add_line_handler(self, handler: LineHandler) -> None:
         """
@@ -199,7 +200,7 @@ class ChunkPipePump(BasePipePump):
         super().__init__()
         assert chunk_size > 0
         self.chunk_size = chunk_size
-        self._chunk_handlers = []  # type: List[ChunkHandler]
+        self._chunk_handlers: list[ChunkHandler] = []
 
     def add_chunk_handler(self, handler: ChunkHandler) -> None:
         """
@@ -228,7 +229,7 @@ class ChunkPipePump(BasePipePump):
         self.buffers.clear()
 
 
-CRLFHandler = Callable[[str, Optional[bytes], bytes, bool], None]
+CRLFHandler = Callable[[str, bytes | None, bytes, bool], None]
 
 
 class CRLFPipePump(BasePipePump):
@@ -242,8 +243,8 @@ class CRLFPipePump(BasePipePump):
 
     def __init__(self) -> None:
         super().__init__()
-        self.line_state: Dict[str, Tuple[Optional[bytes], bool]] = {}
-        self._handlers: List[CRLFHandler] = []
+        self.line_state: dict[str, tuple[bytes | None, bool]] = {}
+        self._handlers: list[CRLFHandler] = []
 
     def add_handler(self, handler: CRLFHandler) -> None:
         """

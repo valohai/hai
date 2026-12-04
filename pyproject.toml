@@ -69,7 +69,7 @@ module = "moto.*"
 ignore_missing_imports = true
 
 [tool.ruff]
-target-version = "py37"
+target-version = "py310"
 line-length = 120
 
 [tool.ruff.lint]
@@ -81,12 +81,16 @@ select = [
     "E", # pycodestyle
     "F", # pyflakes
     "I", # isort
+    "PGH", # pygrep-hooks (no blanket type: ignore)
+    "RUF", # ruff-specific
     "T", # debugger and print
     "UP", # upgrade
     "W", # pycodestyle
 ]
 ignore = [
+    "COM812", # conflicts with formatter
     "E741", # Ambiguous variable name
+    "RUF012", # mutable class attributes (event_types etc. are fine)
 ]
 
 [tool.pytest]

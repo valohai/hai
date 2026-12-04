@@ -1,8 +1,9 @@
 import os
 import threading
 import time
+from collections.abc import Callable
 from multiprocessing.pool import ApplyResult, ThreadPool
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple, TypeVar
+from typing import Any, TypeVar
 from weakref import WeakSet
 
 
@@ -24,12 +25,12 @@ class TaskFailed(ParallelException):
 
 
 class TasksFailed(ParallelException):
-    def __init__(self, message: str, exception_map: Dict[str, Exception]) -> None:
+    def __init__(self, message: str, exception_map: dict[str, Exception]) -> None:
         super().__init__(message)
         self.exception_map = exception_map
 
     @property
-    def failed_task_names(self) -> Set[str]:
+    def failed_task_names(self) -> set[str]:
         return set(self.exception_map)
 
 
@@ -42,7 +43,7 @@ class BaseParallelRun:
 
     def __init__(self) -> None:
         self.task_complete_event = threading.Event()
-        self.tasks: List[ApplyResult[Any]] = []
+        self.tasks: list[ApplyResult[Any]] = []
         self.completed_tasks: WeakSet[ApplyResult[Any]] = WeakSet()
 
     def _set_task_complete_event(self, value: Any = None) -> None:
@@ -51,9 +52,9 @@ class BaseParallelRun:
     def add_task(
         self,
         task: Callable[..., RT],
-        name: Optional[str] = None,
-        args: Tuple[Any, ...] = (),
-        kwargs: Optional[Dict[str, Any]] = None,
+        name: str | None = None,
+        args: tuple[Any, ...] = (),
+        kwargs: dict[str, Any] | None = None,
     ) -> "ApplyResult[RT]":
         """
         Begin running a function (in a secondary thread).
@@ -87,9 +88,9 @@ class BaseParallelRun:
         self,
         fail_fast: bool = True,
         interval: float = 0.5,
-        callback: Optional[Callable[[ParallelRunType], None]] = None,
-        max_wait: Optional[float] = None,
-    ) -> List["ApplyResult[Any]"]:
+        callback: Callable[[ParallelRunType], None] | None = None,
+        max_wait: float | None = None,
+    ) -> list["ApplyResult[Any]"]:
         """
         Wait until all of the current tasks have finished,
         or until `max_wait` seconds (if set) has been waited for.
@@ -177,7 +178,7 @@ class BaseParallelRun:
             # raising the exception directly.
             if fail_fast and not task._success:  # type: ignore[attr-defined]
                 exc = task._value  # type: ignore[attr-defined]
-                message = f"[{task.name}] {str(exc)}"  # type: ignore[attr-defined]
+                message = f"[{task.name}] {exc!s}"  # type: ignore[attr-defined]
                 raise TaskFailed(
                     message,
                     task=task,
@@ -198,7 +199,7 @@ class BaseParallelRun:
             )
 
     @property
-    def return_values(self) -> Dict[str, Any]:
+    def return_values(self) -> dict[str, Any]:
         """
         Get the return values (if resolved yet) of the tasks.
         :return: dictionary of name to return value.
@@ -206,7 +207,7 @@ class BaseParallelRun:
         return {t.name: t._value for t in self.tasks if t.ready()}  # type: ignore[attr-defined]
 
     @property
-    def exceptions(self) -> Dict[str, Exception]:
+    def exceptions(self) -> dict[str, Exception]:
         """
         Get the exceptions (if any) of the tasks.
 
@@ -244,7 +245,7 @@ class ParallelRun(BaseParallelRun):
     gets properly shut down.
     """
 
-    def __init__(self, parallelism: Optional[int] = None) -> None:
+    def __init__(self, parallelism: int | None = None) -> None:
         super().__init__()
         self.pool = ThreadPool(
             processes=(parallelism or (int(os.cpu_count() or 1) * 2)),
