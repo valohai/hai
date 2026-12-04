@@ -2,7 +2,7 @@ import re
 import selectors
 import threading
 from collections.abc import Callable
-from typing import IO
+from typing import IO, cast
 
 
 class BasePipePump:
@@ -13,7 +13,7 @@ class BasePipePump:
     read_size = 1024
 
     def __init__(self) -> None:
-        self.selector = selectors.DefaultSelector()
+        self.selector: selectors.BaseSelector | None = selectors.DefaultSelector()
         self.buffers: dict[str, bytes] = {}
         self.selector_lock = threading.Lock()
 
@@ -27,6 +27,8 @@ class BasePipePump:
         key = str(key)
         self.buffers[key] = b""
         if fileobj:
+            if self.selector is None:
+                raise RuntimeError("Cannot register on a closed pipe pump")
             self.selector.register(fileobj, selectors.EVENT_READ, data=key)
 
     def pump(self, timeout: float = 0, max_reads: int = 1) -> int:
@@ -48,7 +50,7 @@ class BasePipePump:
                 read_num += 1
                 should_repeat = False
                 for key, _event in self.selector.select(timeout=timeout):
-                    fileobj: IO[bytes] = key.fileobj  # type: ignore[assignment]
+                    fileobj = cast("IO[bytes]", key.fileobj)
                     data = fileobj.read(self.read_size)
                     self.feed(key.data, data)
                     should_repeat = True  # Got data, should try again
@@ -92,7 +94,7 @@ class BasePipePump:
         if self.selector:  # pragma: no branch
             with self.selector_lock:
                 self.selector.close()
-            self.selector = None  # type: ignore[assignment]
+            self.selector = None
 
     def as_thread(self, interval: float = 0.05) -> threading.Thread:
         """

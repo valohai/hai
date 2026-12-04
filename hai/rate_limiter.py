@@ -77,7 +77,7 @@ class RateLimiter:
     #: the `period` of the RateLimiter) as a floating-point number.
     #: By default, the high-resolution performance counter is used.
     #: This can be overwritten, or overridden in subclasses.
-    clock = time.perf_counter if hasattr(time, "perf_counter") else time.time
+    clock = staticmethod(time.perf_counter)
 
     __slots__ = ("allow_underflow", "allowance", "current_state", "last_check", "rate")
 
@@ -103,26 +103,23 @@ class RateLimiter:
         return cls(rate=Rate(rate=per_second), allow_underflow=allow_underflow)
 
     def _tick(self) -> bool:
-        # https://github.com/python/mypy/issues/6910
-        current = self.clock()  # type: float  # type: ignore[misc]
+        current = self.clock()
+        last_check = self.last_check
+        allowance = self.allowance
 
-        if self.current_state is None:
-            self.last_check = current
-            self.allowance = self.rate.rate
-            self.current_state = None
+        if self.current_state is None or last_check is None or allowance is None:
+            last_check = current
+            allowance = self.rate.rate
 
-        last_check = self.last_check  # type: float # type: ignore[assignment]
         time_passed = current - last_check
-        self.last_check = current
-        self.allowance += time_passed * self.rate.rate_per_period  # type: ignore[operator]
-        self.allowance = min(
-            self.allowance,
-            self.rate.rate,
-        )  # Do not allow allowance to grow unbounded
-        throttled = self.allowance < 1
+        allowance += time_passed * self.rate.rate_per_period
+        allowance = min(allowance, self.rate.rate)  # Do not allow allowance to grow unbounded
+        throttled = allowance < 1
         if self.allow_underflow or not throttled:
-            self.allowance -= 1
+            allowance -= 1
 
+        self.last_check = current
+        self.allowance = allowance
         return not throttled
 
     def reset(self) -> None:

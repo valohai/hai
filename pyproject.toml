@@ -33,11 +33,13 @@ Issues = "https://github.com/valohai/hai/issues"
 [dependency-groups]
 dev = [
     "boto3>=1.40",
+    "boto3-stubs[s3]>=1.40",
     "coverage>=7.10",
     "moto[s3]>=5.1",
     "pytest>=9",
     "pytest-cov>=7",
     "ruff>=0.17",
+    "ty~=1.1",
 ]
 
 [tool.hatch.version]
@@ -52,21 +54,11 @@ include = [
 [tool.hatch.build.targets.wheel]
 packages = ["hai"]
 
-[tool.mypy]
-strict = true
-exclude = "hai_tests/test_.*"
+[tool.ty.environment]
+python-version = "3.10"
 
-[[tool.mypy.overrides]]
-module = "boto3.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "botocore.*"
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = "moto.*"
-ignore_missing_imports = true
+[tool.ty.src]
+include = ["hai", "hai_tests"]
 
 [tool.ruff]
 target-version = "py310"
@@ -84,6 +76,7 @@ select = [
     "PGH", # pygrep-hooks (no blanket type: ignore)
     "RUF", # ruff-specific
     "T", # debugger and print
+    "TC", # flake8-type-checking (typing-only imports in TYPE_CHECKING blocks)
     "UP", # upgrade
     "W", # pycodestyle
 ]
