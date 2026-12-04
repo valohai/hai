@@ -1,11 +1,16 @@
+from __future__ import annotations
+
 import logging
 import os
-from collections.abc import Generator, Iterable
-from typing import IO, Any
-
-from botocore.client import BaseClient
+from typing import IO, TYPE_CHECKING, Any
 
 from hai.event_emitter import EventEmitter
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterable
+
+    from mypy_boto3_s3 import S3Client
+    from mypy_boto3_s3.type_defs import CompletedPartTypeDef, CompleteMultipartUploadOutputTypeDef
 
 S3_MINIMUM_MULTIPART_CHUNK_SIZE = 5 * 1024 * 1024
 S3_MAXIMUM_MULTIPART_CHUNK_SIZE = 5 * 1024 * 1024 * 1024
@@ -23,7 +28,7 @@ class MultipartUploader(EventEmitter):
     maximum_chunk_size = 150 * 1024 * 1024
     default_chunk_size = 50 * 1024 * 1024
 
-    def __init__(self, s3: BaseClient, log: logging.Logger | None = None) -> None:
+    def __init__(self, s3: S3Client, log: logging.Logger | None = None) -> None:
         """
         :param s3: The boto3 S3 client to upload with
         :param log: A logger, if desired.
@@ -37,7 +42,7 @@ class MultipartUploader(EventEmitter):
         key: str,
         parts: Iterable[bytes],
         create_params: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    ) -> CompleteMultipartUploadOutputTypeDef:
         """
         Upload the given parts of binary data as a multipart upload.
 
@@ -54,7 +59,7 @@ class MultipartUploader(EventEmitter):
         if create_params is None:
             create_params = {}
         mpu = self.s3.create_multipart_upload(Bucket=bucket, Key=key, **create_params)
-        part_infos = []
+        part_infos: list[CompletedPartTypeDef] = []
         bytes = 0
         try:
             for part_number, chunk in enumerate(parts, 1):
@@ -108,7 +113,7 @@ class MultipartUploader(EventEmitter):
 
         self.log.info("Completing multipart upload")
 
-        return self.s3.complete_multipart_upload(  # type: ignore[no-any-return]
+        return self.s3.complete_multipart_upload(
             Bucket=bucket,
             Key=key,
             UploadId=mpu["UploadId"],
@@ -130,7 +135,7 @@ class MultipartUploader(EventEmitter):
         fp: IO[bytes],
         chunk_size: int | None = None,
         create_params: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
+    ) -> CompleteMultipartUploadOutputTypeDef:
         """
         Upload the given file in chunks.
 

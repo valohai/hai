@@ -1,10 +1,15 @@
+from __future__ import annotations
+
 import os
 import threading
 import time
-from collections.abc import Callable
 from multiprocessing.pool import ApplyResult, ThreadPool
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 from weakref import WeakSet
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import TracebackType
 
 
 class ParallelException(Exception):
@@ -15,12 +20,12 @@ class TaskFailed(ParallelException):
     def __init__(
         self,
         message: str,
-        task: "ApplyResult[Any]",
+        task: ApplyResult[Any],
         exception: Exception,
     ) -> None:
         super().__init__(message)
         self.task = task
-        self.task_name = str(getattr(task, "name", None))
+        self.task_name = _get_task_name(task)
         self.exception = exception
 
 
@@ -36,6 +41,21 @@ class TasksFailed(ParallelException):
 
 RT = TypeVar("RT")
 ParallelRunType = TypeVar("ParallelRunType", bound="BaseParallelRun")
+
+
+def _get_task_name(task: ApplyResult[Any]) -> str:
+    return str(getattr(task, "name", None))
+
+
+def _peek_task_result(task: ApplyResult[Any]) -> tuple[bool, Any]:
+    """
+    Get the (success, value) of a ready task.
+
+    We're accessing `_success` directly instead of using `.successful()` to
+    avoid re-locking (as `.ready()` would). Similarly, we access `._value` in
+    order to avoid actually raising the exception directly.
+    """
+    return task._success, task._value  # ty: ignore[missing-attribute]
 
 
 class BaseParallelRun:
@@ -55,7 +75,7 @@ class BaseParallelRun:
         name: str | None = None,
         args: tuple[Any, ...] = (),
         kwargs: dict[str, Any] | None = None,
-    ) -> "ApplyResult[RT]":
+    ) -> ApplyResult[RT]:
         """
         Begin running a function (in a secondary thread).
 
@@ -85,12 +105,12 @@ class BaseParallelRun:
         return p_task
 
     def wait(
-        self,
+        self: ParallelRunType,
         fail_fast: bool = True,
         interval: float = 0.5,
         callback: Callable[[ParallelRunType], None] | None = None,
         max_wait: float | None = None,
-    ) -> list["ApplyResult[Any]"]:
+    ) -> list[ApplyResult[Any]]:
         """
         Wait until all of the current tasks have finished,
         or until `max_wait` seconds (if set) has been waited for.
@@ -130,7 +150,7 @@ class BaseParallelRun:
             had_any_incomplete_task = self._wait_tick(fail_fast)
 
             if callback:
-                callback(self)  # type: ignore[arg-type]
+                callback(self)
 
             # If there were no incomplete tasks left last iteration, quit.
             if not had_any_incomplete_task:
@@ -172,13 +192,11 @@ class BaseParallelRun:
             self.completed_tasks.add(task)
 
             # Raise an exception if we're failing fast.
-            # We're accessing `_success` directly instead of using
-            # `.successful()` to avoid re-locking (as `.ready()` would).
-            # Similarly, we access `._value` in order to avoid actually
-            # raising the exception directly.
-            if fail_fast and not task._success:  # type: ignore[attr-defined]
-                exc = task._value  # type: ignore[attr-defined]
-                message = f"[{task.name}] {exc!s}"  # type: ignore[attr-defined]
+            if not fail_fast:
+                continue
+            success, exc = _peek_task_result(task)
+            if not success:
+                message = f"[{_get_task_name(task)}] {exc!s}"
                 raise TaskFailed(
                     message,
                     task=task,
@@ -204,7 +222,7 @@ class BaseParallelRun:
         Get the return values (if resolved yet) of the tasks.
         :return: dictionary of name to return value.
         """
-        return {t.name: t._value for t in self.tasks if t.ready()}  # type: ignore[attr-defined]
+        return {_get_task_name(t): _peek_task_result(t)[1] for t in self.tasks if t.ready()}
 
     @property
     def exceptions(self) -> dict[str, Exception]:
@@ -213,11 +231,13 @@ class BaseParallelRun:
 
         :return: dictionary of task name to exception.
         """
-        return {
-            t.name: t._value  # type: ignore[attr-defined]
-            for t in self.tasks
-            if t.ready() and not t._success  # type: ignore[attr-defined]
-        }
+        exceptions = {}
+        for t in self.tasks:
+            if t.ready():
+                success, value = _peek_task_result(t)
+                if not success:
+                    exceptions[_get_task_name(t)] = value
+        return exceptions
 
 
 class ChordParallelRun(BaseParallelRun):
@@ -225,7 +245,7 @@ class ChordParallelRun(BaseParallelRun):
     instead of managing its own
     """
 
-    def __init__(self, main_run: "ParallelRun") -> None:
+    def __init__(self, main_run: ParallelRun) -> None:
         super().__init__()
         self.main_run = main_run
         self.pool = main_run.pool
@@ -266,13 +286,18 @@ class ParallelRun(BaseParallelRun):
         """
         return ChordParallelRun(main_run=self)
 
-    def __enter__(self) -> "ParallelRun":
+    def __enter__(self) -> ParallelRun:
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> None:  # type: ignore[no-untyped-def]
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
         self.pool.terminate()
 
     def __del__(self) -> None:  # opportunistic cleanup
-        if self.pool:
-            self.pool.terminate()
-            self.pool = None  # type: ignore[assignment]
+        pool = self.__dict__.pop("pool", None)
+        if pool is not None:
+            pool.terminate()
