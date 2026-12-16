@@ -5,6 +5,11 @@ import pytest
 from hai.rate_limiter import MultiRateLimiter, Rate, RateLimiter, StateChange
 
 
+def get_allowance(l: RateLimiter) -> float:
+    assert l.allowance is not None
+    return l.allowance
+
+
 def test_rate_limiter():
     l = RateLimiter.from_per_second(10)
     for x in range(12):
@@ -29,9 +34,9 @@ def test_rate_limiter():
     assert not l.tick()  # Still throttled...
     time.sleep(0.2)  # Wait for enough to get 2 tokens.
 
-    assert l.allowance < 1  # No tokens?
+    assert get_allowance(l) < 1  # No tokens?
     r = l.tick()
-    assert 1 <= l.allowance <= 2  # We used one token in the tick, but one and some should be left
+    assert 1 <= get_allowance(l) <= 2  # We used one token in the tick, but one and some should be left
     assert r
     assert r.did_change
     assert r.state_change == StateChange.BECAME_OPEN
@@ -43,13 +48,13 @@ def test_underflowable_rate_limiter():
         r = l.tick()
         if x == 10:  # We should be out of tickets by now
             assert not r
-    assert l.allowance < 0
+    assert get_allowance(l) < 0
     time.sleep(1)
     assert not l.tick()  # Still underflowing, yeah?
-    assert l.allowance < 0
+    assert get_allowance(l) < 0
     time.sleep(1)
     assert l.tick()  # Back in the black!
-    assert l.allowance >= 1
+    assert get_allowance(l) >= 1
 
 
 def test_limiter_reset():

@@ -1,6 +1,8 @@
 import contextlib
 import subprocess
 
+import pytest
+
 from hai.pipe_pump import ChunkPipePump, LinePipePump
 
 
@@ -54,3 +56,11 @@ def test_chunk_pipe_pump():
     chunk_lengths = [len(chunk) for chunk in chunks]
     assert chunk_lengths == [256, 256, 256, 232]
     assert sum(chunk_lengths) == 1000
+
+
+def test_register_on_closed_pump():
+    pump = LinePipePump()
+    pump.close()
+    with open(__file__, "rb") as f, pytest.raises(RuntimeError, match="closed"):
+        pump.register("foo", f)
+    assert "foo" not in pump.buffers

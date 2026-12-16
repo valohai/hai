@@ -21,11 +21,14 @@ The project is managed with [uv](https://docs.astral.sh/uv/).
 # set up the virtualenv with the dev dependency group
 uv sync
 
-# install git hooks
-uvx pre-commit install
+# install git hooks (ruff, ty, etc.)
+uvx prek install
 
 # run all lints manually
-uvx pre-commit run --all-files
+uvx prek run --all-files
+
+# type check
+uv run ty check
 
 # run tests
 uv run pytest
